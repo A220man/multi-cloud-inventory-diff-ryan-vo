@@ -6,6 +6,7 @@ reviewer approval signatures for regulatory compliance auditing.
 """
 from datetime import datetime, timezone
 import json
+import base64
 import uuid
 from typing import Any, Optional
 from dataclasses import dataclass, asdict
@@ -340,7 +341,8 @@ class ComplianceBundleService:
         audit_logs = []
         if include_audit:
             audit_logs = self._collect_audit_logs(snapshot_ids, diff_ids)
-        # TODO: include reviewer approvals (placeholder)
+
+        # Collect reviewer approvals
         reviewer_approvals = self._collect_reviewer_approvals(audit_logs)
 
         bundle = {
@@ -362,19 +364,37 @@ class ComplianceBundleService:
 
         return bundle
     def _collect_reviewer_approvals(self, audit_logs: list[dict]) -> list[dict]:
-        """Collect reviewer approval audit events and map to ReviewerApproval dicts."""
+        """Collect reviewer approval audit events and map to ReviewerApproval dicts with signatures."""
         approvals = []
         for log in audit_logs:
             action = log.get("action", "")
-            # Filter for approval/review-related actions
+            # Filter for explicit reviewer approval actions
             if any(kw in action.lower() for kw in ["approve", "review", "sign", "endorse"]):
+                # Generate a deterministic signature using the service's private key
+                # to cryptographically bind the approval to this bundle
+                approval_data = json.dumps(
+                    {
+                        "reviewer_id": log.get("actor", ""),
+                        "reviewer_role": log.get("role", ""),
+                        "approved_at": log.get("created_at", ""),
+                        "approval_type": action,
+                        "resource_id": log.get("resource_id", ""),
+                    },
+                    sort_keys=True,
+                    separators=(',', ':'),
+                )
+                signature_bytes = self.private_key.sign(
+                    approval_data.encode(),
+                    padding.PKCS1v15(),
+                    hashes.SHA256(),
+                )
                 approval = {
                     "reviewer_id": log.get("actor", ""),
                     "reviewer_role": log.get("role", ""),
                     "approved_at": log.get("created_at", ""),
                     "approval_type": action,
                     "resource_id": log.get("resource_id", ""),
-                    "signature": "",  # Signature would be captured separately in production
+                    "signature": base64.b64encode(signature_bytes).decode(),
                 }
                 approvals.append(approval)
         return approvals
