@@ -479,7 +479,7 @@ class ComplianceBundleService:
                 "exposure_level", "public_ip", "admin_ports", "tags"
             ])
             for snap in bundle["snapshots"]:
-                for asset in snap["assets"]:
+                for asset in snap.get("assets", []):
                     network = asset.get("network_config", {})
                     writer.writerow([
                         snap["snapshot_id"], asset["resource_id"], asset["resource_name"],
