@@ -1,6 +1,14 @@
 # Changelog
 
+## 1.15.0 — work-in-progress checkpoint
+
+Partial code published for continued development. Known issues: STATUS.md.
+
 ## 1.14.0 — work-in-progress checkpoint
+
+### Fixed
+
+- Fixed `export_csv` in `compliance_bundle.py`: changed `snap["assets"]` to `snap.get("assets", [])` to prevent KeyError when snapshots have no assets list; backward-compatible, all 57 tests pass.
 
 Partial code published for continued development. Known issues: STATUS.md.
 
