@@ -79,6 +79,33 @@ def test_normalize_azure_resource_graph():
     assert "5432" in asset.network_config["open_ports"]
 
 
+
+
+def test_normalize_gcp_without_public_ip():
+    """Test GCP asset without public IP gets internal exposure."""
+    raw_gcp_no_ip = {
+        "name": "//compute.googleapis.com/projects/my-prod/zones/us-central1-a/instances/worker-vm",
+        "assetType": "compute.googleapis.com/Instance",
+        "location": "us-central1-a",
+        "projectId": "my-prod",
+        "resource": {
+            "data": {
+                "name": "worker-vm",
+                "labels": {"owner": "data-eng"},
+                "networkInterfaces": [
+                    {"accessConfigs": []}  # No natIP
+                ],
+            }
+        },
+    }
+    asset = MultiCloudNormalizer.normalize_asset(raw_gcp_no_ip, "gcp")
+    assert asset.cloud_provider == "gcp"
+    assert asset.resource_name == "worker-vm"
+    assert asset.resource_type == "compute.instance"
+    assert asset.owner == "data-eng"
+    # No public IP, but has network => internal
+    assert asset.exposure_level == "internal"
+    assert asset.network_config["public_ip"] is None
 def test_normalize_malformed_and_boundary_inputs():
     empty_raw = {}
     asset = MultiCloudNormalizer.normalize_asset(empty_raw, "aws")
